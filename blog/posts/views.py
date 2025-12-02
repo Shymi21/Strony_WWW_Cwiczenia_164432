@@ -1,15 +1,30 @@
 from django.shortcuts import render
-# posts/api_views.py
+# posts/views.py
 
 from rest_framework import status
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, permission_classes, authentication_classes
 from rest_framework.response import Response
 from .models import Category, Topic, Post
 from .serializers import CategorySerializer, TopicSerializer, PostSerializer
 from django.shortcuts import get_object_or_404
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.authentication import TokenAuthentication, SessionAuthentication
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def user_posts(request):
+    if request.method == 'GET':
+        posts = Post.objects.filter(created_by=request.user)
+        serializer = PostSerializer(posts, many=True)
+
+        return Response(serializer.data)
+
+    return Response(status=status.HTTP_405_METHOD_NOT_ALLOWED)
 
 
 @api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
 def category_list_create(request):
     if request.method == 'GET':
         categories = Category.objects.all()
@@ -24,6 +39,7 @@ def category_list_create(request):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 @api_view(['GET', 'PUT', 'DELETE'])
+@permission_classes([IsAuthenticated])
 def category_detail_update_delete(request, pk):
 
     category = get_object_or_404(Category, pk=pk)
@@ -47,6 +63,7 @@ def category_detail_update_delete(request, pk):
 
 
 @api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
 def topic_list_create(request):
     if request.method == 'GET':
         topics = Topic.objects.all()
@@ -61,6 +78,7 @@ def topic_list_create(request):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 @api_view(['GET', 'PUT', 'DELETE'])
+@permission_classes([IsAuthenticated])
 def topic_detail_update_delete(request, pk):
     topic = get_object_or_404(Topic, pk=pk)
 
@@ -82,6 +100,7 @@ def topic_detail_update_delete(request, pk):
 
 
 @api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
 def post_list_create(request):
     if request.method == 'GET':
         posts = Post.objects.all()
@@ -95,8 +114,9 @@ def post_list_create(request):
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-@api_view(['GET', 'PUT', 'DELETE'])
-def post_detail_update_delete(request, pk):
+@api_view(['GET', 'PUT'])
+@permission_classes([IsAuthenticated])
+def post_detail_update(request, pk):
     post = get_object_or_404(Post, pk=pk)
 
     if request.method == 'GET':
@@ -110,12 +130,25 @@ def post_detail_update_delete(request, pk):
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    elif request.method == 'DELETE':
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+@authentication_classes([TokenAuthentication])
+def post_delete(request, pk):
+    post = get_object_or_404(Post, pk=pk)
+
+    if request.method == 'DELETE':
+        if post.created_by != request.user:
+            return Response(
+                {"detail": "Brak uprawnień. Możesz usunąć tylko własne posty."},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
         post.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-
 @api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def category_search(request):
     search_query = request.query_params.get('name', None)
     if search_query:
@@ -125,6 +158,7 @@ def category_search(request):
     return Response({"detail": "Wymagany parametr 'name' do wyszukiwania."}, status=status.HTTP_400_BAD_REQUEST)
 
 @api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def topic_search(request):
     search_query = request.query_params.get('name', None)
     if search_query:
@@ -134,3 +168,20 @@ def topic_search(request):
     return Response({"detail": "Wymagany parametr 'name' do wyszukiwania."}, status=status.HTTP_400_BAD_REQUEST)
 
 
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+@authentication_classes([TokenAuthentication])
+def category_topics(request, category_pk):
+    if request.method == 'GET':
+        try:
+            category = Category.objects.get(pk=category_pk)
+        except Category.DoesNotExist:
+            return Response(
+                {"detail": f"Kategoria o id {category_pk} nie istnieje."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        topics = Topic.objects.filter(category=category)
+        serializer = TopicSerializer(topics, many=True)
+
+        return Response(serializer.data)
