@@ -16,6 +16,7 @@ urlpatterns = [
     path('posts/', views.post_list_create, name='post-list-create'),
     path('posts/<int:pk>/', views.post_detail_update, name='post-detail-update'),
     path('posts/<int:pk>/delete/', views.post_delete, name='post-delete'),
+    path('categories/view/<int:pk>/', views.category_detail_standard, name='category-detail-standard'),
 
     path('users/posts/', views.user_posts, name='user-posts'),
 ]

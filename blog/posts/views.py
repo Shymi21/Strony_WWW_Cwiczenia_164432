@@ -9,7 +9,8 @@ from .serializers import CategorySerializer, TopicSerializer, PostSerializer
 from django.shortcuts import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.authentication import TokenAuthentication, SessionAuthentication
-
+from django.contrib.auth.decorators import permission_required
+from django.http import HttpResponse
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
@@ -185,3 +186,14 @@ def category_topics(request, category_pk):
         serializer = TopicSerializer(topics, many=True)
 
         return Response(serializer.data)
+
+
+@permission_required('posts.view_category', raise_exception=True)
+def category_detail_standard(request, pk):
+    category = get_object_or_404(Category, pk=pk)
+
+    return HttpResponse(
+        f"<h2>Szczegóły Kategorii (ID: {pk})</h2>"
+        f"Nazwa: <b>{category.name}</b><br>"
+        f"Opis: {category.description}"
+    )

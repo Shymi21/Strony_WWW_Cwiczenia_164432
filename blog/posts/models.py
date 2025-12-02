@@ -6,7 +6,7 @@ User = get_user_model()
 
 class Category(models.Model):
     name = models.CharField(max_length=60)
-    #description = models.TextField(max_length=60)
+    description = models.TextField(default='')
     class Meta:
         ordering = ['name']
         verbose_name = 'Kategoria'
@@ -50,6 +50,9 @@ class Post(models.Model):
         ordering = ['-created_at']
         verbose_name = 'Post'
         verbose_name_plural = 'Posty'
+        permissions = [
+            ("can_edit_others_posts", "Może edytować posty innych użytkowników"),
+        ]
 
     def __str__(self):
         words = self.text.split()[:5]
