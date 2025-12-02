@@ -3,6 +3,9 @@
 from rest_framework import serializers
 from .models import Post, Topic, Category, User
 from django.contrib.auth import get_user_model
+from django.utils import timezone
+from datetime import date
+import re
 
 User = get_user_model()
 
@@ -16,8 +19,18 @@ class PostSerializer(serializers.Serializer):
     created_by = serializers.PrimaryKeyRelatedField(queryset=User.objects.all())
 
     slug = serializers.SlugField(max_length=150, read_only=True)
-    created_at = serializers.DateTimeField(read_only=True)
+    created_at = serializers.DateTimeField(required=True)
     updated_at = serializers.DateTimeField(read_only=True)
+
+    def validate_title(self, value):
+        if not re.match(r'^[a-zA-ZąćęłńóśźżĄĆĘŁŃÓŚŹŻ\s]+$', value):
+            raise serializers.ValidationError("Tytuł może zawierać tylko litery i spacje.")
+        return value
+
+    def validate_created_at(self, value):
+        if value > timezone.now():
+            raise serializers.ValidationError("Data dodania nie może być z przyszłości.")
+        return value
 
     def create(self, validated_data):
 
